@@ -785,6 +785,7 @@ function writeWindowsIco(icon1024Path, tmpDir, outIcoPath) {
 async function main() {
   const bundleNodePath = getArgValue('--node-bin')
   const zipOutputPath = getArgValue('--zip-out')
+  const dmgOutputPath = getArgValue('--dmg-out')
   const skipWebBuild = process.argv.includes('--skip-build')
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qwerty-prose-mac-'))
 
@@ -872,6 +873,33 @@ async function main() {
       fs.rmSync(absZip, { force: true })
       console.log(`   Creating zip archive: ${absZip}`)
       run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', APP_BUNDLE, absZip])
+    }
+
+    if (dmgOutputPath) {
+      const absDmg = path.resolve(ROOT, dmgOutputPath)
+      const dmgStage = path.join(tmpDir, 'dmg-stage')
+      fs.mkdirSync(dmgStage, { recursive: true })
+      fs.mkdirSync(path.dirname(absDmg), { recursive: true })
+      fs.rmSync(absDmg, { force: true })
+
+      console.log(`   Creating macOS .dmg disk image: ${absDmg}`)
+      // Use ditto to preserve app bundle structure, permissions, and code signature cleanly
+      run('ditto', [APP_BUNDLE, path.join(dmgStage, `${APP_NAME}.app`)])
+      fs.symlinkSync('/Applications', path.join(dmgStage, 'Applications'))
+
+      run('hdiutil', [
+        'create',
+        '-volname',
+        APP_NAME,
+        '-srcfolder',
+        dmgStage,
+        '-ov',
+        '-format',
+        'UDZO',
+        '-imagekey',
+        'zlib-level=9',
+        absDmg,
+      ])
     }
 
     console.log(`\n✓ Successfully packaged: ${APP_BUNDLE}`)

@@ -1,4 +1,4 @@
-name: Release Cross-Platform Apps
+name: Release Cross-Platform Installers
 
 on:
   push:
@@ -7,17 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to create or update (e.g. v1.0.0)'
+        description: 'Release tag to create or update (e.g. v1.0.1)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.1'
+      skip_macos:
+        description: 'Skip macOS job (e.g. when building .dmg locally on Apple Silicon)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
 
 jobs:
   build-macos:
-    name: Build macOS (arm64 Standalone + Lite)
+    name: Build macOS (.dmg Installer + Lite)
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_macos != true }}
     runs-on: macos-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -29,22 +36,24 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      - name: Package macOS Lite Edition (~11 MB, requires Node.js)
+      - name: Package macOS Lite (.zip)
         run: node scripts/build-mac-app.mjs --skip-build --zip-out release/Qwerty-Prose-macOS-arm64-Lite.zip
 
-      - name: Package macOS Standalone Edition (Zero-Node, bundles Node 22 arm64)
+      - name: Package macOS Native Installer (.dmg, Zero-Node Standalone)
         run: |
           NODE_BIN="$(which node)"
           echo "Bundling Node binary: $NODE_BIN"
-          node scripts/build-mac-app.mjs --skip-build --node-bin "$NODE_BIN" --zip-out release/Qwerty-Prose-macOS-arm64-Standalone.zip
+          node scripts/build-mac-app.mjs --skip-build --node-bin "$NODE_BIN" --dmg-out release/Qwerty-Prose-macOS-arm64.dmg
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos-packages
-          path: release/*.zip
+          path: |
+            release/*.dmg
+            release/*.zip
 
   build-windows:
-    name: Build Windows (x64 Standalone + Lite)
+    name: Build Windows (Setup.exe Installer + Lite)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,23 +66,32 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      - name: Package Windows Lite Edition (~10 MB, requires Node.js)
+      - name: Ensure Inno Setup 6 is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe") -and -not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Package Windows Lite (.zip)
         run: node scripts/build-win-linux.mjs --target=windows --skip-build --out release/Qwerty-Prose-Windows-Lite.zip
 
-      - name: Package Windows Standalone Edition (Zero-Node, bundles node.exe)
+      - name: Package Windows Native Installer (Setup.exe, Zero-Node Standalone)
         shell: pwsh
         run: |
           $nodeExe = (Get-Command node).Source
           Write-Host "Bundling Node executable: $nodeExe"
-          node scripts/build-win-linux.mjs --target=windows --skip-build --node-bin "$nodeExe" --out release/Qwerty-Prose-Windows-x64-Standalone.zip
+          node scripts/build-installers.mjs --target=windows-exe --node-bin "$nodeExe" --out release/Qwerty-Prose-Windows-x64-Setup.exe
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-packages
-          path: release/*.zip
+          path: |
+            release/*.exe
+            release/*.zip
 
   build-linux:
-    name: Build Linux (x64 Standalone + Lite)
+    name: Build Linux (.deb + .AppImage Installers + Lite)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,23 +104,36 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      - name: Package Linux Lite Edition (~10 MB, requires Node.js)
+      - name: Download appimagetool
+        run: |
+          curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
+          chmod +x /tmp/appimagetool
+
+      - name: Package Linux Lite (.tar.gz)
         run: node scripts/build-win-linux.mjs --target=linux --skip-build --out release/Qwerty-Prose-Linux-Lite.tar.gz
 
-      - name: Package Linux Standalone Edition (Zero-Node, bundles Node 22 x64)
+      - name: Package Linux Debian/Ubuntu Installer (.deb, Zero-Node Standalone)
         run: |
           NODE_BIN="$(which node)"
-          echo "Bundling Node binary: $NODE_BIN"
-          node scripts/build-win-linux.mjs --target=linux --skip-build --node-bin "$NODE_BIN" --out release/Qwerty-Prose-Linux-x64-Standalone.tar.gz
+          node scripts/build-installers.mjs --target=linux-deb --node-bin "$NODE_BIN" --out release/Qwerty-Prose-Linux-x64.deb
+
+      - name: Package Linux Universal Single-File App (.AppImage, Zero-Node Standalone)
+        run: |
+          NODE_BIN="$(which node)"
+          node scripts/build-installers.mjs --target=linux-appimage --node-bin "$NODE_BIN" --appimagetool /tmp/appimagetool --out release/Qwerty-Prose-Linux-x64.AppImage
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages
-          path: release/*.tar.gz
+          path: |
+            release/*.deb
+            release/*.AppImage
+            release/*.tar.gz
 
   publish-release:
     name: Publish GitHub Release
     needs: [build-macos, build-windows, build-linux]
+    if: ${{ always() && (needs.build-windows.result == 'success' || needs.build-linux.result == 'success' || needs.build-macos.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -115,7 +146,7 @@ jobs:
       - name: List release assets
         run: ls -lh dist-artifacts/
 
-      - name: Upload assets to GitHub Release
+      - name: Upload installers to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
