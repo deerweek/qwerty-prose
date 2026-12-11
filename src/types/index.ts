@@ -63,6 +63,7 @@ export interface Article {
 export type AccentType = 'en-US' | 'en-GB'
 export type KeySoundProfile = 'thock' | 'clicky' | 'typewriter' | 'topre'
 export type TypingMode = 'strict' | 'flow'
+export type StrictErrorStrategy = 'retry-char' | 'reset-word'
 export type DisplayEffect = 'typewriter' | 'classic'
 export type SpotlightColor = 'indigo' | 'amber' | 'emerald' | 'rose'
 export type CaretStyle = 'underline' | 'bar' | 'block'
@@ -83,12 +84,14 @@ export interface Settings {
   ttsRate: number
   ttsVolume: number
   typingMode: TypingMode
+  strictErrorStrategy: StrictErrorStrategy
   displayEffect: DisplayEffect
   spotlightColor: SpotlightColor
   dictationMode: boolean
   showWordGloss: boolean
   showTranslationPanel: boolean
   showNextPreview: boolean
+  includePunctuation: boolean
   smartPunctuation: boolean
   autoCase: boolean
   autoAdvanceParagraph: boolean
@@ -183,12 +186,14 @@ export const DEFAULT_SETTINGS: Settings = {
   ttsRate: 0.95,
   ttsVolume: 0.85,
   typingMode: 'strict',
+  strictErrorStrategy: 'retry-char',
   displayEffect: 'typewriter',
   spotlightColor: 'indigo',
   dictationMode: false,
   showWordGloss: true,
   showTranslationPanel: false,
   showNextPreview: true,
+  includePunctuation: true,
   smartPunctuation: true,
   autoCase: true,
   autoAdvanceParagraph: false,

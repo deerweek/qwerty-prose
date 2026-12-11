@@ -371,13 +371,60 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       </div>
                     </button>
                   </div>
+
+                  {settings.typingMode === 'strict' && (
+                    <div className="mt-3 border-t border-gray-200/75 pt-3 dark:border-gray-700/70">
+                      <div className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        严格纠错 · 字母打错后的处理方式
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSettings({ strictErrorStrategy: 'retry-char' })}
+                          className={`rounded-xl border p-2.5 text-left transition-all ${
+                            settings.strictErrorStrategy === 'retry-char'
+                              ? 'border-indigo-400 bg-white shadow-xs dark:border-indigo-500 dark:bg-gray-800'
+                              : 'border-transparent bg-white/45 hover:bg-white/80 dark:bg-gray-800/40 dark:hover:bg-gray-800/70'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-gray-800 dark:text-gray-100">
+                            原地改错（默认）
+                          </div>
+                          <div className="mt-0.5 text-[11px] leading-relaxed text-gray-400">
+                            停在当前错字母处，按对这个字母后继续往下打。
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateSettings({ strictErrorStrategy: 'reset-word' })}
+                          className={`rounded-xl border p-2.5 text-left transition-all ${
+                            settings.strictErrorStrategy === 'reset-word'
+                              ? 'border-indigo-400 bg-white shadow-xs dark:border-indigo-500 dark:bg-gray-800'
+                              : 'border-transparent bg-white/45 hover:bg-white/80 dark:bg-gray-800/40 dark:hover:bg-gray-800/70'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-gray-800 dark:text-gray-100">
+                            错词从头重打（强化记忆）
+                          </div>
+                          <div className="mt-0.5 text-[11px] leading-relaxed text-gray-400">
+                            单词字母打错即闪红重置回首字母；标点符号打错仅原地改错，绝不重置整词。
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {[
                   {
+                    key: 'includePunctuation' as const,
+                    title: '敲击标点符号',
+                    desc: '关闭后自动跳过逗号、句号、引号、撇号等标点，只专注敲字母与空格；开启时在「错词重打」下错打标点也仅原地改错。',
+                  },
+                  {
                     key: 'smartPunctuation' as const,
                     title: '智能标点匹配',
-                    desc: '自动兼容英文弯引号（’ / “”）与直引号（\' / "）以及破折号（— / -）。',
+                    desc: '开启敲击标点时，自动兼容英文弯引号（’ / “”）与直引号（\' / "）以及破折号（— / -）。',
                   },
                   {
                     key: 'autoCase' as const,

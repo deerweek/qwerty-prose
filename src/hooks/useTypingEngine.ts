@@ -15,13 +15,30 @@ export type TypingStatus = 'idle' | 'typing' | 'paused' | 'completed'
 export interface CharResult {
   typed: string
   correct: boolean
+  skipped?: boolean
+}
+
+function isSkippablePunctuation(ch: string): boolean {
+  return !/[A-Za-z0-9\s]/.test(ch)
+}
+
+function isWordAlnum(ch: string): boolean {
+  return /[A-Za-z0-9]/.test(ch)
+}
+
+export interface StrictErrorState {
+  index: number
+  typed: string
+  token: number
+  resetWord?: boolean
+  wordStart?: number
 }
 
 export interface TypingEngineResult {
   status: TypingStatus
   cursor: number
   typedChars: Record<number, CharResult>
-  strictError: { index: number; typed: string; token: number } | null
+  strictError: StrictErrorState | null
   elapsedSec: number
   totalInputs: number
   correctInputs: number
@@ -81,7 +98,7 @@ export function useTypingEngine({
   const [status, setStatus] = useState<TypingStatus>('idle')
   const [cursor, setCursor] = useState(0)
   const [typedChars, setTypedChars] = useState<Record<number, CharResult>>({})
-  const [strictError, setStrictError] = useState<{ index: number; typed: string; token: number } | null>(null)
+  const [strictError, setStrictError] = useState<StrictErrorState | null>(null)
   const [elapsedSec, setElapsedSec] = useState(0)
   const [totalInputs, setTotalInputs] = useState(0)
   const [correctInputs, setCorrectInputs] = useState(0)
@@ -100,6 +117,7 @@ export function useTypingEngine({
   const wpmHistoryRef = useRef<number[]>([])
   const lastSampleSecRef = useRef(0)
   const errorTokenRef = useRef(0)
+  const errorFlashTimerRef = useRef<number | null>(null)
   const completedFiredRef = useRef(false)
 
   const settingsRef = useRef(settings)
@@ -113,30 +131,64 @@ export function useTypingEngine({
   const onParagraphCompleteRef = useRef(onParagraphComplete)
   onParagraphCompleteRef.current = onParagraphComplete
 
-  const resetState = useCallback((nextStatus: TypingStatus = 'idle') => {
-    statusRef.current = nextStatus
-    cursorRef.current = 0
-    typedCharsRef.current = {}
-    totalInputsRef.current = 0
-    correctInputsRef.current = 0
-    errorCountRef.current = 0
-    mistakeWordsRef.current = {}
-    elapsedMsRef.current = 0
-    lastTickRef.current = nextStatus === 'typing' ? performance.now() : null
-    wpmHistoryRef.current = []
-    lastSampleSecRef.current = 0
-    completedFiredRef.current = false
+  const advanceSkippedPunctuation = useCallback(
+    (text: string, startIdx: number, prevWasSpace: boolean): number => {
+      if (articleRef.current.language !== 'en' || settingsRef.current.includePunctuation) {
+        return startIdx
+      }
+      let idx = startIdx
+      let skippedAny = false
+      while (idx < text.length) {
+        const ch = text[idx]
+        if (isSkippablePunctuation(ch)) {
+          typedCharsRef.current[idx] = { typed: ch, correct: true, skipped: true }
+          skippedAny = true
+          idx++
+        } else if (skippedAny && prevWasSpace && ch === ' ') {
+          // Collapse duplicate space after a standalone skipped punctuation token (e.g., "word — next")
+          typedCharsRef.current[idx] = { typed: ch, correct: true, skipped: true }
+          idx++
+        } else {
+          break
+        }
+      }
+      return idx
+    },
+    [],
+  )
 
-    setStatus(nextStatus)
-    setCursor(0)
-    setTypedChars({})
-    setStrictError(null)
-    setElapsedSec(0)
-    setTotalInputs(0)
-    setCorrectInputs(0)
-    setErrorCount(0)
-    setWpmHistory([])
-  }, [])
+  const resetState = useCallback(
+    (nextStatus: TypingStatus = 'idle') => {
+      statusRef.current = nextStatus
+      typedCharsRef.current = {}
+      const startCursor = advanceSkippedPunctuation(targetTextRef.current, 0, true)
+      cursorRef.current = startCursor
+      totalInputsRef.current = 0
+      correctInputsRef.current = 0
+      errorCountRef.current = 0
+      mistakeWordsRef.current = {}
+      elapsedMsRef.current = 0
+      lastTickRef.current = nextStatus === 'typing' ? performance.now() : null
+      wpmHistoryRef.current = []
+      lastSampleSecRef.current = 0
+      completedFiredRef.current = false
+      if (errorFlashTimerRef.current !== null) {
+        window.clearTimeout(errorFlashTimerRef.current)
+        errorFlashTimerRef.current = null
+      }
+
+      setStatus(nextStatus)
+      setCursor(startCursor)
+      setTypedChars({ ...typedCharsRef.current })
+      setStrictError(null)
+      setElapsedSec(0)
+      setTotalInputs(0)
+      setCorrectInputs(0)
+      setErrorCount(0)
+      setWpmHistory([])
+    },
+    [advanceSkippedPunctuation],
+  )
 
   useEffect(() => {
     resetState('idle')
@@ -144,7 +196,15 @@ export function useTypingEngine({
 
   useEffect(() => {
     setStrictError(null)
-  }, [settings.typingMode])
+  }, [settings.typingMode, settings.strictErrorStrategy])
+
+  useEffect(() => {
+    return () => {
+      if (errorFlashTimerRef.current !== null) {
+        window.clearTimeout(errorFlashTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (status !== 'typing') {
@@ -163,10 +223,9 @@ export function useTypingEngine({
 
       if (sec >= 1.5 && sec - lastSampleSecRef.current >= 2) {
         lastSampleSecRef.current = sec
-        const currentCorrect =
-          settingsRef.current.typingMode === 'flow'
-            ? Object.values(typedCharsRef.current).filter((c) => c.correct).length
-            : cursorRef.current
+        const currentCorrect = Object.values(typedCharsRef.current).filter(
+          (c) => c.correct && !c.skipped,
+        ).length
         const currentWpm = calculateWpm(currentCorrect, sec)
         wpmHistoryRef.current = [...wpmHistoryRef.current, currentWpm]
         setWpmHistory(wpmHistoryRef.current)
@@ -230,10 +289,9 @@ export function useTypingEngine({
     setStatus('completed')
     setElapsedSec(finalSec)
 
-    const finalCorrect =
-      settingsRef.current.typingMode === 'flow'
-        ? Object.values(typedCharsRef.current).filter((c) => c.correct).length
-        : targetTextRef.current.length
+    const finalCorrect = Object.values(typedCharsRef.current).filter(
+      (c) => c.correct && !c.skipped,
+    ).length
 
     // Use rawSec floored at 0.4s so even quick drills compute realistic non-zero WPM
     const finalWpm = Math.round(finalCorrect / 5 / (Math.max(0.4, rawSec) / 60))
@@ -295,7 +353,7 @@ export function useTypingEngine({
       const mode = cfg.typingMode
       let hadCorrect = false
       let hadError = false
-      let latestStrictError: { index: number; typed: string; token: number } | null = null
+      let latestStrictError: StrictErrorState | null = null
       let wordToSpeak = ''
 
       for (const ch of Array.from(chars)) {
@@ -323,6 +381,7 @@ export function useTypingEngine({
             if (expected === '\n') {
               nextIdx = advanceAutoIndent(text, nextIdx)
             }
+            nextIdx = advanceSkippedPunctuation(text, nextIdx, /\s/.test(expected))
             cursorRef.current = nextIdx
             hadCorrect = true
             latestStrictError = null
@@ -330,7 +389,6 @@ export function useTypingEngine({
             errorCountRef.current += 1
             hadError = true
             errorTokenRef.current += 1
-            latestStrictError = { index: idx, typed: ch, token: errorTokenRef.current }
             const word = extractWordAt(text, idx)
             mistakeWordsRef.current[word] = (mistakeWordsRef.current[word] ?? 0) + 1
             onErrorLoggedRef.current({
@@ -341,6 +399,38 @@ export function useTypingEngine({
               articleId: articleRef.current.id,
               articleTitle: articleRef.current.title,
             })
+
+            // Only reset the word on actual alphanumeric letter/digit mistakes;
+            // whitespace & punctuation mistakes always stay in place (retry-char) so
+            // mistyping a comma/period/quote never wipes out a cleanly typed word!
+            if (cfg.strictErrorStrategy === 'reset-word' && isWordAlnum(expected)) {
+              let wordStart = idx
+              while (wordStart > 0 && !/\s/.test(text[wordStart - 1])) {
+                wordStart--
+              }
+              // Keep leading opening quotes/brackets intact instead of forcing re-entry
+              while (wordStart < idx && !isWordAlnum(text[wordStart])) {
+                wordStart++
+              }
+              for (let k = wordStart; k <= idx; k++) {
+                delete typedCharsRef.current[k]
+              }
+              cursorRef.current = wordStart
+              latestStrictError = {
+                index: wordStart,
+                typed: ch,
+                token: errorTokenRef.current,
+                resetWord: true,
+                wordStart,
+              }
+            } else {
+              latestStrictError = {
+                index: idx,
+                typed: ch,
+                token: errorTokenRef.current,
+                resetWord: false,
+              }
+            }
             break
           }
         } else {
@@ -372,6 +462,7 @@ export function useTypingEngine({
           if (expected === '\n') {
             nextIdx = advanceAutoIndent(text, nextIdx)
           }
+          nextIdx = advanceSkippedPunctuation(text, nextIdx, /\s/.test(expected))
           cursorRef.current = nextIdx
         }
       }
@@ -381,7 +472,19 @@ export function useTypingEngine({
       setTotalInputs(totalInputsRef.current)
       setCorrectInputs(correctInputsRef.current)
       setErrorCount(errorCountRef.current)
+
+      if (errorFlashTimerRef.current !== null) {
+        window.clearTimeout(errorFlashTimerRef.current)
+        errorFlashTimerRef.current = null
+      }
       setStrictError(latestStrictError)
+      if (latestStrictError?.resetWord) {
+        const capturedToken = latestStrictError.token
+        errorFlashTimerRef.current = window.setTimeout(() => {
+          setStrictError((cur) => (cur && cur.token === capturedToken ? null : cur))
+          errorFlashTimerRef.current = null
+        }, 620)
+      }
 
       if (hadError && cfg.effectSoundEnabled) {
         soundEngine.playError(cfg.effectSoundVolume)
@@ -397,8 +500,28 @@ export function useTypingEngine({
         finishParagraph()
       }
     },
-    [advanceAutoIndent, extractSentenceContext, finishParagraph],
+    [advanceAutoIndent, advanceSkippedPunctuation, extractSentenceContext, finishParagraph],
   )
+
+  // If the user switches off punctuation mid-paragraph while sitting on punctuation, advance smoothly
+  useEffect(() => {
+    if (article.language !== 'en' || settings.includePunctuation) return
+    if (statusRef.current === 'completed') return
+    const text = targetTextRef.current
+    const cur = cursorRef.current
+    if (cur >= text.length) return
+    const prevWasSpace = cur === 0 || /\s/.test(text[cur - 1])
+    const nextIdx = advanceSkippedPunctuation(text, cur, prevWasSpace)
+    if (nextIdx !== cur) {
+      cursorRef.current = nextIdx
+      setCursor(nextIdx)
+      setTypedChars({ ...typedCharsRef.current })
+      setStrictError(null)
+      if (nextIdx >= text.length && statusRef.current === 'typing') {
+        finishParagraph()
+      }
+    }
+  }, [settings.includePunctuation, article.language, advanceSkippedPunctuation, finishParagraph])
 
   const handleInputText = useCallback(
     (rawText: string) => {
@@ -433,9 +556,15 @@ export function useTypingEngine({
     }
 
     if (cursorRef.current <= 0) return
-    const nextIdx = cursorRef.current - 1
-    cursorRef.current = nextIdx
+    let nextIdx = cursorRef.current - 1
+    // First clear any auto-skipped punctuation immediately behind the cursor
+    while (nextIdx > 0 && typedCharsRef.current[nextIdx]?.skipped) {
+      delete typedCharsRef.current[nextIdx]
+      nextIdx--
+    }
+    if (typedCharsRef.current[nextIdx]?.skipped) return
     delete typedCharsRef.current[nextIdx]
+    cursorRef.current = nextIdx
     setCursor(nextIdx)
     setTypedChars({ ...typedCharsRef.current })
     if (cfg.keySoundEnabled) {
@@ -467,10 +596,7 @@ export function useTypingEngine({
     [start],
   )
 
-  const netCorrectChars =
-    settings.typingMode === 'flow'
-      ? Object.values(typedChars).filter((c) => c.correct).length
-      : cursor
+  const netCorrectChars = Object.values(typedChars).filter((c) => c.correct && !c.skipped).length
   const wpm = calculateWpm(netCorrectChars, elapsedSec)
   const accuracy = calculateAccuracy(correctInputs, totalInputs)
 

@@ -466,6 +466,25 @@ export function App() {
 
       if (view !== 'typing' || isAnyModalOpen) return
 
+      // If user closed the summary modal on a finished paragraph, Enter still jumps to the next paragraph!
+      if (
+        e.key === 'Enter' &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        engine.status === 'completed'
+      ) {
+        e.preventDefault()
+        if (safeParagraphIndex < activeParagraphs.length - 1) {
+          setParagraphIndex(safeParagraphIndex + 1)
+          window.setTimeout(() => engine.start(), 60)
+        } else {
+          setView('gallery')
+        }
+        return
+      }
+
       if (e.key === 'Tab' && settings.dictationMode) {
         e.preventDefault()
         setIsPeeking(true)
@@ -500,11 +519,13 @@ export function App() {
     }
   }, [
     engine,
+    activeParagraphs.length,
     isAnyModalOpen,
     isDrawerOpen,
     isFingerGuideOpen,
     isImportOpen,
     isSettingsOpen,
+    safeParagraphIndex,
     settings.dictationMode,
     settings.showTranslationPanel,
     speakCurrentParagraph,

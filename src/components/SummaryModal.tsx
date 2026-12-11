@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { ArrowRight, Award, BookOpen, RotateCcw, Volume2, X } from 'lucide-react'
 import type { SummaryReport } from '../types'
 import { formatDuration, getPerformanceTitle } from '../utils/typing'
@@ -78,6 +78,31 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
   onOpenGallery,
   onClose,
 }) => {
+  const openedAtRef = useRef<number>(0)
+
+  useEffect(() => {
+    if (!report) return
+    openedAtRef.current = performance.now()
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      // Brief grace window prevents an accidental buffered Enter on the last char from skipping report
+      if (performance.now() - openedAtRef.current < 160) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (hasNextParagraph) {
+        onNextParagraph()
+      } else {
+        onOpenGallery()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [report, hasNextParagraph, onNextParagraph, onOpenGallery])
+
   if (!report) return null
 
   const badge = getPerformanceTitle(report.accuracy, report.wpm)
@@ -183,35 +208,49 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
           </div>
         )}
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onRetryParagraph}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>再打一遍</span>
-          </button>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2.5">
+          <span className="text-[11px] text-gray-400">
+            按 <kbd className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-600 dark:bg-gray-700 dark:text-gray-300">Enter</kbd>{' '}
+            {hasNextParagraph ? '直接下一段' : '挑选下一篇'} ·{' '}
+            <kbd className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-600 dark:bg-gray-700 dark:text-gray-300">Esc</kbd> 关闭
+          </span>
 
-          {hasNextParagraph ? (
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onNextParagraph}
-              className="qwerty-btn-primary inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-indigo-600"
+              onClick={onRetryParagraph}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
             >
-              <span>继续下一段</span>
-              <ArrowRight className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4" />
+              <span>再打一遍</span>
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenGallery}
-              className="qwerty-btn-primary inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-indigo-600"
-            >
-              <BookOpen className="h-4 w-4" />
-              <span>挑选下一篇英文文章</span>
-            </button>
-          )}
+
+            {hasNextParagraph ? (
+              <button
+                type="button"
+                onClick={onNextParagraph}
+                className="qwerty-btn-primary inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-indigo-600"
+              >
+                <span>继续下一段</span>
+                <kbd className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px] font-normal">
+                  Enter ↵
+                </kbd>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenGallery}
+                className="qwerty-btn-primary inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-indigo-600"
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>挑选下一篇英文文章</span>
+                <kbd className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[11px] font-normal">
+                  Enter ↵
+                </kbd>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

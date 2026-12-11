@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import type { Article, Settings, SpotlightColor } from '../types'
-import type { CharResult, TypingStatus } from '../hooks/useTypingEngine'
+import type { CharResult, StrictErrorState, TypingStatus } from '../hooks/useTypingEngine'
 import { useWordDefinition } from '../utils/dictionaryService'
 
 interface TypewriterRibbonProps {
@@ -9,7 +9,7 @@ interface TypewriterRibbonProps {
   targetText: string
   cursor: number
   typedChars: Record<number, CharResult>
-  strictError: { index: number; typed: string; token: number } | null
+  strictError: StrictErrorState | null
   status: TypingStatus
   settings: Settings
   isPeeking: boolean
@@ -410,16 +410,22 @@ export const TypewriterRibbon: React.FC<TypewriterRibbonProps> = ({
             }`}
           />
 
-          {isWaitingSeparator && (
-            <span
-              className={`animate-soft-in absolute -bottom-3.5 left-1/2 flex h-6 -translate-x-1/2 items-center gap-1 rounded-full border px-2.5 font-mono text-[11px] font-semibold shadow-sm backdrop-blur-sm ${
-                isErrorInActiveUnit
-                  ? 'border-rose-400 bg-rose-100 text-rose-600 dark:bg-rose-500/30 dark:text-rose-200'
-                  : theme.spacePill
-              }`}
-            >
-              <span>{isWaitingNewline ? 'Enter ↵' : 'Space ␣'}</span>
+          {isErrorInActiveUnit && strictError?.resetWord ? (
+            <span className="animate-soft-in absolute -bottom-3.5 left-1/2 flex h-6 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-rose-400 bg-rose-50 px-2.5 font-sans text-[11px] font-semibold text-rose-600 shadow-sm backdrop-blur-sm dark:border-rose-500/70 dark:bg-rose-950/90 dark:text-rose-200">
+              <span>↺ 重打本词</span>
             </span>
+          ) : (
+            isWaitingSeparator && (
+              <span
+                className={`animate-soft-in absolute -bottom-3.5 left-1/2 flex h-6 -translate-x-1/2 items-center gap-1 rounded-full border px-2.5 font-mono text-[11px] font-semibold shadow-sm backdrop-blur-sm ${
+                  isErrorInActiveUnit
+                    ? 'border-rose-400 bg-rose-100 text-rose-600 dark:bg-rose-500/30 dark:text-rose-200'
+                    : theme.spacePill
+                }`}
+              >
+                <span>{isWaitingNewline ? 'Enter ↵' : 'Space ␣'}</span>
+              </span>
+            )
           )}
         </div>
 
@@ -472,9 +478,7 @@ export const TypewriterRibbon: React.FC<TypewriterRibbonProps> = ({
                   }}
                   className={`relative inline-flex select-none items-baseline ${fontClass} ${
                     isCurrentWord
-                      ? `px-2.5 font-semibold tracking-[0.02em] ${
-                          isErrorInActiveUnit ? 'animate-qwerty-shake' : 'animate-word-bloom'
-                        }`
+                      ? 'px-2.5 font-semibold tracking-[0.02em]'
                       : 'px-0.5 font-normal tracking-[0.01em] text-gray-500 dark:text-gray-400'
                   } ${
                     status === 'typing' && unit.cleanWord && article.language === 'en'
@@ -482,60 +486,91 @@ export const TypewriterRibbon: React.FC<TypewriterRibbonProps> = ({
                       : ''
                   }`}
                 >
-                  {Array.from(unit.wordText).map((char, offset) => {
-                    const charIdx = unit.wordStart + offset
-                    const isCharPast = charIdx < cursor
-                    const isCharCurrent = charIdx === cursor && !isCompleted
-                    const result = typedChars[charIdx]
-                    const isCharStrictErr =
-                      isCharCurrent && strictError !== null && strictError.index === charIdx
-                    const isAlpha = /[A-Za-z]/.test(char)
-                    const isDictationHidden =
-                      settings.dictationMode &&
-                      isAlpha &&
-                      !isCharPast &&
-                      !isPeeking &&
-                      status === 'typing'
-
-                    let charClass = ''
-                    if (isCurrentWord) {
-                      if (isCharPast) {
-                        charClass =
-                          result && !result.correct
-                            ? 'text-rose-500 dark:text-rose-400'
-                            : theme.activeTyped
-                      } else if (isCharCurrent) {
-                        charClass = isCharStrictErr
-                          ? 'text-rose-500 border-b-[3px] border-rose-500 dark:text-rose-400'
-                          : `${theme.activeCurrent} ${theme.activeCaret}`
-                      } else {
-                        charClass = theme.activeUntyped
-                      }
-                    } else if (isPastWord && result && !result.correct) {
-                      charClass = 'text-rose-400 dark:text-rose-400'
+                  <span
+                    key={
+                      isCurrentWord && isErrorInActiveUnit && strictError
+                        ? `word-err-${strictError.token}`
+                        : isCurrentWord
+                          ? `word-cur-${unit.index}`
+                          : 'word-side'
                     }
+                    className={`inline-flex items-baseline ${
+                      isCurrentWord
+                        ? isErrorInActiveUnit
+                          ? 'animate-qwerty-shake'
+                          : 'animate-word-bloom'
+                        : ''
+                    }`}
+                  >
+                    {Array.from(unit.wordText).map((char, offset) => {
+                      const charIdx = unit.wordStart + offset
+                      const isCharPast = charIdx < cursor
+                      const isCharCurrent = charIdx === cursor && !isCompleted
+                      const result = typedChars[charIdx]
+                      const isCharStrictErr =
+                        isCharCurrent && strictError !== null && strictError.index === charIdx
+                      const isWordResetFlash =
+                        isCurrentWord && isErrorInActiveUnit && Boolean(strictError?.resetWord)
+                      const isAlpha = /[A-Za-z]/.test(char)
+                      const isSkippedPunct =
+                        article.language === 'en' &&
+                        !settings.includePunctuation &&
+                        !/[A-Za-z0-9\s]/.test(char)
+                      const isDictationHidden =
+                        settings.dictationMode &&
+                        isAlpha &&
+                        !isCharPast &&
+                        !isPeeking &&
+                        status === 'typing'
 
-                    return (
-                      <span
-                        key={charIdx}
-                        className={`inline-block transition-colors duration-75 ${charClass}`}
-                      >
-                        {isDictationHidden ? (
-                          <span
-                            className={`mx-[1.5px] inline-block border-b-2 text-transparent ${
-                              isCurrentWord
-                                ? 'border-current opacity-85'
-                                : 'border-gray-300 dark:border-gray-600'
-                            }`}
-                          >
-                            {char}
-                          </span>
-                        ) : (
-                          char
-                        )}
-                      </span>
-                    )
-                  })}
+                      let charClass = ''
+                      if (isSkippedPunct) {
+                        charClass = isCurrentWord
+                          ? 'text-gray-300 font-normal dark:text-gray-600'
+                          : 'text-gray-300/70 dark:text-gray-600/70'
+                      } else if (isCurrentWord) {
+                        if (isWordResetFlash) {
+                          charClass = isCharCurrent
+                            ? 'text-rose-600 border-b-[3px] border-rose-500 dark:text-rose-300 dark:border-rose-400'
+                            : 'text-rose-400/85 dark:text-rose-400/75'
+                        } else if (isCharPast) {
+                          charClass =
+                            result && !result.correct
+                              ? 'text-rose-500 dark:text-rose-400'
+                              : theme.activeTyped
+                        } else if (isCharCurrent) {
+                          charClass = isCharStrictErr
+                            ? 'text-rose-500 border-b-[3px] border-rose-500 dark:text-rose-400'
+                            : `${theme.activeCurrent} ${theme.activeCaret}`
+                        } else {
+                          charClass = theme.activeUntyped
+                        }
+                      } else if (isPastWord && result && !result.correct) {
+                        charClass = 'text-rose-400 dark:text-rose-400'
+                      }
+
+                      return (
+                        <span
+                          key={charIdx}
+                          className={`inline-block transition-colors duration-75 ${charClass}`}
+                        >
+                          {isDictationHidden ? (
+                            <span
+                              className={`mx-[1.5px] inline-block border-b-2 text-transparent ${
+                                isCurrentWord
+                                  ? 'border-current opacity-85'
+                                  : 'border-gray-300 dark:border-gray-600'
+                              }`}
+                            >
+                              {char}
+                            </span>
+                          ) : (
+                            char
+                          )}
+                        </span>
+                      )
+                    })}
+                  </span>
                 </div>
               )
             })}

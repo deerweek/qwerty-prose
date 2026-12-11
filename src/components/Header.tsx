@@ -638,14 +638,16 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* 2. Typing Mode Popover (Strict vs Flow) */}
+            {/* 2. Typing Mode Popover (Strict vs Flow + Strict Sub-Strategy) */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setOpenMenu((m) => (m === 'mode' ? null : 'mode'))}
                 title={
                   settings.typingMode === 'strict'
-                    ? '当前：严格纠错模式（错键卡停并震动）'
+                    ? settings.strictErrorStrategy === 'reset-word'
+                      ? '当前：严格纠错 · 错词重打（错键重置本词从头敲）'
+                      : '当前：严格纠错 · 原地改错（错键卡停并震动）'
                     : '当前：自由流式模式（可 Backspace 回退）'
                 }
                 className="rounded-lg p-1.5 text-indigo-500 transition-colors hover:bg-indigo-400 hover:text-white dark:text-indigo-400"
@@ -658,35 +660,105 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
 
               {openMenu === 'mode' && (
-                <div className="qwerty-card animate-soft-in absolute right-0 top-full z-40 mt-2.5 w-64 rounded-xl bg-white p-2.5 dark:bg-gray-800">
-                  <div className="mb-1.5 px-2 text-xs font-medium text-gray-400">跟打反馈模式</div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateSettings({ typingMode: 'strict' })
-                      setOpenMenu(null)
-                    }}
-                    className={`mb-1 flex w-full flex-col rounded-lg px-2.5 py-2 text-left transition-colors ${
+                <div className="qwerty-card animate-soft-in absolute right-0 top-full z-40 mt-2.5 w-72 rounded-xl bg-white p-2.5 dark:bg-gray-800">
+                  <div className="mb-1.5 px-2 text-xs font-medium text-gray-400">跟打纠错模式</div>
+                  <div
+                    className={`mb-1.5 rounded-xl p-2 transition-colors ${
                       settings.typingMode === 'strict'
-                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
+                        ? 'bg-indigo-50/85 ring-1 ring-indigo-200/80 dark:bg-indigo-500/15 dark:ring-indigo-500/30'
                         : 'hover:bg-gray-50 dark:hover:bg-gray-700/60'
                     }`}
                   >
-                    <span className="text-sm font-medium">严格纠错（Qwerty 风格）</span>
-                    <span className="mt-0.5 text-xs text-gray-400">
-                      错字母即停并轻震提醒，强化肌肉记忆不串行
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSettings({ typingMode: 'strict' })}
+                      className="flex w-full flex-col text-left"
+                    >
+                      <span
+                        className={`text-sm font-medium ${
+                          settings.typingMode === 'strict'
+                            ? 'text-indigo-600 dark:text-indigo-300'
+                            : 'text-gray-700 dark:text-gray-200'
+                        }`}
+                      >
+                        严格纠错（Qwerty 风格）
+                      </span>
+                      <span className="mt-0.5 text-xs text-gray-400">
+                        错字母即停并轻震提醒，绝不串行，可选错词重打
+                      </span>
+                    </button>
+
+                    {/* Nested Strict Strategy Switcher */}
+                    <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-indigo-100/90 pt-2 dark:border-indigo-500/20">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateSettings({
+                            typingMode: 'strict',
+                            strictErrorStrategy: 'retry-char',
+                          })
+                          setOpenMenu(null)
+                        }}
+                        className={`rounded-lg px-2 py-1.5 text-left transition-all ${
+                          settings.typingMode === 'strict' &&
+                          settings.strictErrorStrategy === 'retry-char'
+                            ? 'bg-indigo-500 text-white shadow-xs'
+                            : 'bg-white/90 text-gray-600 hover:bg-indigo-100/70 dark:bg-gray-800/80 dark:text-gray-300 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold">原地改错</div>
+                        <div
+                          className={`mt-0.5 text-[10px] ${
+                            settings.typingMode === 'strict' &&
+                            settings.strictErrorStrategy === 'retry-char'
+                              ? 'text-indigo-100'
+                              : 'text-gray-400'
+                          }`}
+                        >
+                          按对当前字母继续
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateSettings({
+                            typingMode: 'strict',
+                            strictErrorStrategy: 'reset-word',
+                          })
+                          setOpenMenu(null)
+                        }}
+                        className={`rounded-lg px-2 py-1.5 text-left transition-all ${
+                          settings.typingMode === 'strict' &&
+                          settings.strictErrorStrategy === 'reset-word'
+                            ? 'bg-indigo-500 text-white shadow-xs'
+                            : 'bg-white/90 text-gray-600 hover:bg-indigo-100/70 dark:bg-gray-800/80 dark:text-gray-300 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold">错词重打</div>
+                        <div
+                          className={`mt-0.5 text-[10px] ${
+                            settings.typingMode === 'strict' &&
+                            settings.strictErrorStrategy === 'reset-word'
+                              ? 'text-indigo-100'
+                              : 'text-gray-400'
+                          }`}
+                        >
+                          字母错重打，标点原地改
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => {
                       onUpdateSettings({ typingMode: 'flow' })
                       setOpenMenu(null)
                     }}
-                    className={`flex w-full flex-col rounded-lg px-2.5 py-2 text-left transition-colors ${
+                    className={`flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition-colors ${
                       settings.typingMode === 'flow'
-                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-300'
-                        : 'hover:bg-gray-50 dark:hover:bg-gray-700/60'
+                        ? 'bg-indigo-50 text-indigo-600 ring-1 ring-indigo-200/80 dark:bg-indigo-500/20 dark:text-indigo-300 dark:ring-indigo-500/30'
+                        : 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/60'
                     }`}
                   >
                     <span className="text-sm font-medium">自由流式（Monkeytype 风格）</span>
@@ -694,6 +766,40 @@ export const Header: React.FC<HeaderProps> = ({
                       连续推进标红错字，随时按 Backspace 修正
                     </span>
                   </button>
+
+                  {/* Punctuation Typing Toggle */}
+                  <div className="mt-2 flex items-center justify-between gap-2.5 border-t border-gray-100 px-2 pt-2.5 dark:border-gray-700">
+                    <div>
+                      <div className="text-xs font-medium text-gray-700 dark:text-gray-200">
+                        敲击标点符号
+                      </div>
+                      <div className="mt-0.5 text-[10px] leading-snug text-gray-400">
+                        {settings.includePunctuation
+                          ? '已开启（错打标点仅原地改错，不重置整词）'
+                          : '已关闭（自动跳过逗号、句号、引号等标点）'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-label="是否敲击标点符号"
+                      aria-checked={settings.includePunctuation}
+                      onClick={() =>
+                        onUpdateSettings({ includePunctuation: !settings.includePunctuation })
+                      }
+                      className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                        settings.includePunctuation
+                          ? 'bg-indigo-500'
+                          : 'bg-gray-300 dark:bg-gray-600'
+                      }`}
+                    >
+                      <span
+                        className={`block h-4 w-4 translate-y-0.5 rounded-full bg-white shadow transition-transform ${
+                          settings.includePunctuation ? 'translate-x-4.5' : 'translate-x-0.5'
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

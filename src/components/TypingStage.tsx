@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { AlignLeft, ArrowRight, BookOpen, Focus, Languages, Loader2, RotateCcw, Sparkles, Volume2 } from 'lucide-react'
 import type { Article, ArticleParagraph, DisplayEffect, Settings, TextScope } from '../types'
-import type { CharResult, TypingStatus } from '../hooks/useTypingEngine'
+import type { CharResult, StrictErrorState, TypingStatus } from '../hooks/useTypingEngine'
 import { countEnglishWords, extractWordAt, tokenizeEnglishText } from '../utils/typing'
 import { useWordDefinition } from '../utils/dictionaryService'
 import { TypewriterRibbon } from './TypewriterRibbon'
@@ -16,7 +16,7 @@ interface TypingStageProps {
   status: TypingStatus
   cursor: number
   typedChars: Record<number, CharResult>
-  strictError: { index: number; typed: string; token: number } | null
+  strictError: StrictErrorState | null
   isPeeking: boolean
   isModalOpen: boolean
   onFocusStart: () => void
@@ -503,9 +503,11 @@ export const TypingStage: React.FC<TypingStageProps> = ({
                             : undefined
                         }
                         className={`inline-block whitespace-nowrap rounded-md transition-colors duration-100 ${
-                          isTokenActive && article.language === 'en'
-                            ? 'bg-indigo-50/70 px-0.5 -mx-0.5 dark:bg-indigo-500/15'
-                            : ''
+                          tokenHasStrictErr && strictError?.resetWord
+                            ? 'bg-rose-50/90 px-0.5 -mx-0.5 ring-1 ring-rose-300/70 dark:bg-rose-500/20 dark:ring-rose-500/40'
+                            : isTokenActive && article.language === 'en'
+                              ? 'bg-indigo-50/70 px-0.5 -mx-0.5 dark:bg-indigo-500/15'
+                              : ''
                         } ${
                           status === 'typing' && cleanWord && article.language === 'en'
                             ? 'cursor-pointer hover:bg-indigo-50/80 dark:hover:bg-indigo-500/15'
@@ -520,6 +522,10 @@ export const TypingStage: React.FC<TypingStageProps> = ({
                           const isStrictErr =
                             isCurrent && strictError !== null && strictError.index === idx
                           const isAlpha = /[A-Za-z]/.test(char)
+                          const isSkippedPunct =
+                            article.language === 'en' &&
+                            !settings.includePunctuation &&
+                            !/[A-Za-z0-9\s]/.test(char)
                           const isDictationHidden =
                             settings.dictationMode &&
                             isAlpha &&
@@ -528,7 +534,9 @@ export const TypingStage: React.FC<TypingStageProps> = ({
                             status === 'typing'
 
                           let charClass = 'text-gray-600 dark:text-gray-300'
-                          if (isPast) {
+                          if (isSkippedPunct) {
+                            charClass = 'text-gray-300 dark:text-gray-600'
+                          } else if (isPast) {
                             charClass =
                               result && !result.correct
                                 ? 'text-rose-600 bg-rose-50 rounded-sm dark:text-rose-400 dark:bg-rose-500/20'
@@ -650,6 +658,22 @@ export const TypingStage: React.FC<TypingStageProps> = ({
               <span>·</span>
               <span className="font-sans text-[11px] text-indigo-400 dark:text-indigo-300/90">
                 Aa 自动大小写
+              </span>
+            </>
+          )}
+          {settings.typingMode === 'strict' && settings.strictErrorStrategy === 'reset-word' && (
+            <>
+              <span>·</span>
+              <span className="font-sans text-[11px] text-rose-400 dark:text-rose-300/90">
+                ↺ 错词重打
+              </span>
+            </>
+          )}
+          {!settings.includePunctuation && article.language === 'en' && (
+            <>
+              <span>·</span>
+              <span className="font-sans text-[11px] text-amber-500 dark:text-amber-300/90">
+                免打标点
               </span>
             </>
           )}
