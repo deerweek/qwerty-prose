@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="topGrad" x1="12" y1="8" x2="52" y2="42" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <linearGradient id="leftGrad" x1="8" y1="30" x2="32" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+    <linearGradient id="rightGrad" x1="32" y1="42" x2="56" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#3730A3"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 31.5L32 45L54 31.5L51 43.5C50.6 45 49.6 46.3 48.2 47.1L34.5 55.2C33 56.1 31 56.1 29.5 55.2L15.8 47.1C14.4 46.3 13.4 45 13 43.5L10 31.5Z" fill="url(#leftGrad)"/>
+  <path d="M32 45L54 31.5L51 43.5C50.6 45 49.6 46.3 48.2 47.1L34.5 55.2C33.7 55.7 32.9 55.9 32 55.9V45Z" fill="url(#rightGrad)"/>
+  <path d="M29.4 9.5C31 8.5 33 8.5 34.6 9.5L51.8 20.1C54.1 21.5 54.1 24.8 51.8 26.2L34.6 36.8C33 37.8 31 37.8 29.4 36.8L12.2 26.2C9.9 24.8 9.9 21.5 12.2 20.1L29.4 9.5Z" fill="url(#topGrad)"/>
+  <path d="M24 22.8L31.8 18.2L39.6 22.8M27.4 25L35.4 20.3" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+  <path d="M29 28.5L35 25" stroke="white" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
+</svg>

@@ -1,0 +1,21 @@
+{
+  "name": "Qwerty Prose · 沉浸式英文文章跟打",
+  "short_name": "Qwerty Prose",
+  "description": "沉浸式英文文章与名著原著跟打，内置整词打字机聚焦、3.3 万离线词典与自动在线查词/全文翻译",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F9FD",
+  "theme_color": "#6366F1",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
