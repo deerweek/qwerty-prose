@@ -12,7 +12,7 @@
     "package:mac": "node scripts/build-mac-app.mjs",
     "package:win": "node scripts/build-win-linux.mjs --target=windows",
     "package:linux": "node scripts/build-win-linux.mjs --target=linux",
-    "package:all": "node scripts/build-mac-app.mjs --zip-out release/Qwerty-Prose-macOS-arm64-Lite.zip && node scripts/build-win-linux.mjs --target=all --skip-build"
+    "package:all": "node scripts/build-mac-app.mjs --arch universal --zip-out release/Qwerty-Prose-macOS-Universal-Lite.zip && node scripts/build-win-linux.mjs --target=all --skip-build"
   },
   "dependencies": {
     "lucide-react": "^1.89.0",

@@ -36,14 +36,23 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      - name: Package macOS Lite (.zip)
-        run: node scripts/build-mac-app.mjs --skip-build --zip-out release/Qwerty-Prose-macOS-arm64-Lite.zip
+      - name: Package macOS Universal Lite (.zip, Apple Silicon + Intel)
+        run: node scripts/build-mac-app.mjs --skip-build --arch universal --zip-out release/Qwerty-Prose-macOS-Universal-Lite.zip
 
-      - name: Package macOS Native Installer (.dmg, Zero-Node Standalone)
+      - name: Package macOS Apple Silicon Installer (.dmg, Zero-Node arm64)
         run: |
           NODE_BIN="$(which node)"
-          echo "Bundling Node binary: $NODE_BIN"
-          node scripts/build-mac-app.mjs --skip-build --node-bin "$NODE_BIN" --dmg-out release/Qwerty-Prose-macOS-arm64.dmg
+          echo "Bundling arm64 Node binary: $NODE_BIN"
+          node scripts/build-mac-app.mjs --skip-build --arch arm64 --node-bin "$NODE_BIN" --dmg-out release/Qwerty-Prose-macOS-arm64.dmg
+
+      - name: Package macOS Intel Installer (.dmg, Zero-Node x64)
+        run: |
+          NODE_VER="$(node -v)"
+          echo "Downloading official Node ${NODE_VER} darwin-x64 runtime..."
+          curl -fsSL "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-darwin-x64.tar.gz" -o /tmp/node-x64.tar.gz
+          tar -xzf /tmp/node-x64.tar.gz -C /tmp "node-${NODE_VER}-darwin-x64/bin/node"
+          node scripts/build-mac-app.mjs --skip-build --arch x64 --node-bin "/tmp/node-${NODE_VER}-darwin-x64/bin/node" --dmg-out release/Qwerty-Prose-macOS-x64.dmg
+          rm -rf /tmp/node-x64.tar.gz "/tmp/node-${NODE_VER}-darwin-x64"
 
       - uses: actions/upload-artifact@v4
         with:

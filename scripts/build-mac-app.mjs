@@ -52,11 +52,30 @@ function detectMacSdk() {
 
 const MAC_SDK = detectMacSdk()
 
-function compileSwift(sourcePath, outputPath) {
-  const args = ['-O']
-  if (MAC_SDK) args.push('-sdk', MAC_SDK)
-  args.push(sourcePath, '-framework', 'AppKit', '-o', outputPath)
-  run('swiftc', args)
+function compileSwift(sourcePath, outputPath, arch = 'native') {
+  const compileTarget = (targetTriple, outBin) => {
+    const args = ['-O']
+    if (MAC_SDK) args.push('-sdk', MAC_SDK)
+    if (targetTriple) args.push('-target', targetTriple)
+    args.push(sourcePath, '-framework', 'AppKit', '-o', outBin)
+    run('swiftc', args)
+  }
+
+  if (arch === 'universal') {
+    const armOut = `${outputPath}.arm64`
+    const x64Out = `${outputPath}.x64`
+    compileTarget('arm64-apple-macos13.0', armOut)
+    compileTarget('x86_64-apple-macos13.0', x64Out)
+    run('lipo', ['-create', armOut, x64Out, '-output', outputPath])
+    fs.rmSync(armOut, { force: true })
+    fs.rmSync(x64Out, { force: true })
+  } else if (arch === 'x64' || arch === 'x86_64') {
+    compileTarget('x86_64-apple-macos13.0', outputPath)
+  } else if (arch === 'arm64') {
+    compileTarget('arm64-apple-macos13.0', outputPath)
+  } else {
+    compileTarget(null, outputPath)
+  }
 }
 
 const ICON_RENDERER_SWIFT = String.raw`
@@ -786,6 +805,7 @@ async function main() {
   const bundleNodePath = getArgValue('--node-bin')
   const zipOutputPath = getArgValue('--zip-out')
   const dmgOutputPath = getArgValue('--dmg-out')
+  const arch = (getArgValue('--arch') || (bundleNodePath ? 'native' : 'universal')).toLowerCase()
   const skipWebBuild = process.argv.includes('--skip-build')
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qwerty-prose-mac-'))
 
@@ -857,11 +877,11 @@ async function main() {
       fs.chmodSync(destNode, 0o755)
     }
 
-    console.log('4/5 Compiling native Swift macOS launcher binary...')
+    console.log(`4/5 Compiling native Swift macOS launcher binary (arch=${arch})...`)
     const launcherSwiftPath = path.join(tmpDir, 'QwertyProseLauncher.swift')
     const launcherBinPath = path.join(MACOS_DIR, EXECUTABLE_NAME)
     fs.writeFileSync(launcherSwiftPath, LAUNCHER_SWIFT)
-    compileSwift(launcherSwiftPath, launcherBinPath)
+    compileSwift(launcherSwiftPath, launcherBinPath, arch)
     fs.chmodSync(launcherBinPath, 0o755)
 
     console.log('5/5 Ad-hoc code-signing Qwerty Prose.app...')

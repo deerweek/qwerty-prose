@@ -46,7 +46,8 @@
 
 | 操作系统 | 推荐原生安装包（免装 Node.js，双击即装） | 安装与启动方式 |
 | :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | [`Qwerty-Prose-macOS-arm64.dmg`](https://github.com/deerweek/qwerty-prose/releases/latest) | 双击打开 `.dmg`，拖入「应用程序」即可；右上角菜单栏 `⌨ QP` 支持独立窗口与 `⌘Q` 彻底关服 |
+| **macOS (Apple Silicon M1–M4)** | [`Qwerty-Prose-macOS-arm64.dmg`](https://github.com/deerweek/qwerty-prose/releases/latest) | 双击打开 `.dmg`，拖入「应用程序」即可；右上角菜单栏 `⌨ QP` 支持独立窗口与 `⌘Q` 彻底关服 |
+| **macOS (Intel x64)** | [`Qwerty-Prose-macOS-x64.dmg`](https://github.com/deerweek/qwerty-prose/releases/latest) | 专供 Intel 芯片 Mac，双击 `.dmg` 拖入「应用程序」开箱即用 |
 | **Windows (x64)** | [`Qwerty-Prose-Windows-x64-Setup.exe`](https://github.com/deerweek/qwerty-prose/releases/latest) | 双击向导安装（免管理员权限），自动生成桌面快捷方式、开始菜单与卸载程序 |
 | **Linux (Debian / Ubuntu)** | [`Qwerty-Prose-Linux-x64.deb`](https://github.com/deerweek/qwerty-prose/releases/latest) | 双击软件商店安装或 `sudo apt install ./Qwerty-Prose-Linux-x64.deb`，自动注册应用菜单图标 |
 | **Linux (全发行版单文件)** | [`Qwerty-Prose-Linux-x64.AppImage`](https://github.com/deerweek/qwerty-prose/releases/latest) | `chmod +x` 后双击直接运行（支持 Fedora / Arch / Ubuntu 等） |
@@ -54,7 +55,7 @@
 <details>
 <summary>绿色免安装轻量版（~3–4 MB 压缩包，需本机已装 Node.js 18+）</summary>
 
-- **macOS**：`Qwerty-Prose-macOS-arm64-Lite.zip`
+- **macOS（M 芯片 + Intel 通用）**：`Qwerty-Prose-macOS-Universal-Lite.zip`
 - **Windows**：`Qwerty-Prose-Windows-Lite.zip`
 - **Linux**：`Qwerty-Prose-Linux-Lite.tar.gz`
 
